@@ -397,6 +397,20 @@
   .pm-tab .desc{ display:block; font-size:11px; line-height:1.25; margin-top:2px; }
   .pm-tab:hover{ background:#fff; color:var(--blue); }
   .pm-tab.active{ background:#fff; color:var(--accent); border-top-color:var(--accent); }
+  .pm-tab .st{ display:block; font-size:10.5px; line-height:1.2; margin-top:3px; font-weight:600; min-height:1.2em; }
+  .pm-tab.st-approved .st{ color:#2E7D4F; }
+  .pm-tab.st-pending  .st{ color:#B7791F; }
+  .pm-tab.st-rejected .st{ color:#B3392F; }
+  #pm-gate{ display:none; border:1px solid var(--line); border-left:4px solid var(--accent); background:#FFF8F2; border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  #pm-gate .gate-text{ font-size:14px; line-height:1.6; color:var(--ink); margin-bottom:10px; }
+  #pm-gate .gate-text strong{ color:var(--accent); }
+  #pm-gate input{ width:100%; margin-bottom:10px; padding:11px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; font-family:inherit; font-size:15px; color:var(--ink); box-sizing:border-box; }
+  #pm-gate input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .pr-badge{ display:inline-block; padding:3px 10px; border-radius:999px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+  .pr-badge.pending{ background:#FFF1D6; color:#8A5A00; }
+  .pr-badge.approved{ background:#DDF3E4; color:#1F6B3E; }
+  .pr-badge.rejected{ background:#FBE0DC; color:#9B2C22; }
+  .req-count{ display:inline-block; min-width:22px; padding:1px 8px; margin-left:8px; border-radius:999px; background:var(--accent); color:#fff; font-size:13px; font-weight:700; text-align:center; }
   /* แผงพิมพ์ติดขอบล่างของจอ แท็บเรียงแนวนอนอยู่ล่างสุด */
   #print-menu-overlay{ align-items:flex-end; justify-content:center; padding:0; }
   #print-menu-overlay .pm-box{ width:100%; max-width:760px; max-height:92vh; border-bottom:none; box-shadow:0 -8px 30px rgba(20,26,36,.25); }
@@ -707,9 +721,19 @@
           <tr><td style="color:var(--ink-soft);">อาจารย์ที่ปรึกษา</td><td id="success-advisor"></td></tr>
         </table></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:22px;">
-          <button type="button" class="btn accent" id="btn-print-success" style="width:auto;padding:11px 22px;">🖨️ พิมพ์แบบฟอร์ม / บันทึกเป็น PDF</button>
+          <button type="button" class="btn accent" id="btn-print-success" style="width:auto;padding:11px 22px;">📨 ยื่นคำร้องขอพิมพ์แบบฟอร์ม ป.1–ป.4</button>
           <button type="button" class="btn ghost" id="btn-success-close" style="width:auto;padding:11px 22px;">กลับไปหน้าหลัก</button>
         </div>
+      </div>
+
+      <div class="card" id="advisor-requests-card" style="display:none;">
+        <h2>คำร้องขอพิมพ์แบบฟอร์มจากนักศึกษา <span class="req-count" id="req-count" style="display:none;">0</span></h2>
+        <div class="field-hint" style="margin-bottom:12px;">แสดงเฉพาะโครงงานที่คุณเป็นอาจารย์ที่ปรึกษา — นักศึกษาจะพิมพ์แบบฟอร์มได้เมื่อคุณอนุมัติคำร้องแล้วเท่านั้น</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>โครงงาน</th><th>แบบฟอร์ม</th><th>ผู้ยื่นคำร้อง</th><th>วันที่ยื่น</th><th>สถานะ</th><th></th></tr></thead>
+          <tbody id="req-table"></tbody>
+        </table></div>
+        <div class="empty" id="req-empty" style="display:none;">ยังไม่มีคำร้องขอพิมพ์แบบฟอร์มจากนักศึกษา</div>
       </div>
 
       <div class="card" id="exam-table-card">
@@ -870,17 +894,22 @@
         </div>
       </div>
 
+        <div id="pm-gate">
+          <div class="gate-text" id="pm-gate-text"></div>
+          <input type="text" id="pm-req-note" maxlength="200" placeholder="ข้อความถึงอาจารย์ที่ปรึกษา (ไม่บังคับ)">
+          <button type="button" class="btn accent" id="pm-request">📨 ยื่นคำร้องขอพิมพ์แบบฟอร์ม</button>
+        </div>
         <button type="button" class="btn accent" id="pm-print">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
         <div class="field-hint" id="pm-device-hint" style="margin-top:8px;"></div>
-      <div class="field-hint" style="margin-top:10px;">ช่องที่เว้นว่างไว้ จะพิมพ์เป็นเส้นประให้เขียนด้วยมือ</div>
+      <div class="field-hint" id="pm-blank-hint" style="margin-top:10px;">ช่องที่เว้นว่างไว้ จะพิมพ์เป็นเส้นประให้เขียนด้วยมือ</div>
       </div>
 
       <!-- แท็บด้านล่าง: เลือกใบที่จะพิมพ์ -->
       <div class="pm-tabs" id="pm-picker" role="tablist" aria-label="เลือกแบบฟอร์มที่จะพิมพ์">
-        <button type="button" class="pm-tab active" role="tab" data-form="p1"><span class="code">ป.1</span><span class="desc">แต่งตั้งที่ปรึกษา</span></button>
-        <button type="button" class="pm-tab" role="tab" data-form="p2"><span class="code">ป.2</span><span class="desc">ขอยื่นสอบ</span></button>
-        <button type="button" class="pm-tab" role="tab" data-form="p3"><span class="code">ป.3</span><span class="desc">ตรวจปริญญานิพนธ์</span></button>
-        <button type="button" class="pm-tab" role="tab" data-form="p4"><span class="code">ป.4</span><span class="desc">ขออนุมัติค่าใช้จ่าย</span></button>
+        <button type="button" class="pm-tab active" role="tab" data-form="p1"><span class="code">ป.1</span><span class="desc">แต่งตั้งที่ปรึกษา</span><span class="st"></span></button>
+        <button type="button" class="pm-tab" role="tab" data-form="p2"><span class="code">ป.2</span><span class="desc">ขอยื่นสอบ</span><span class="st"></span></button>
+        <button type="button" class="pm-tab" role="tab" data-form="p3"><span class="code">ป.3</span><span class="desc">ตรวจปริญญานิพนธ์</span><span class="st"></span></button>
+        <button type="button" class="pm-tab" role="tab" data-form="p4"><span class="code">ป.4</span><span class="desc">ขออนุมัติค่าใช้จ่าย</span><span class="st"></span></button>
       </div>
     </div>
   </div>
@@ -898,9 +927,6 @@
         <div class="form-row2">
           <div class="field"><label for="se-examdate">วันที่สอบ</label><input type="date" id="se-examdate"></div>
           <div class="field"><label for="se-examtime">เวลา</label><input type="time" id="se-examtime"></div>
-        </div>
-        <div style="margin:-6px 0 16px;">
-          <button type="button" class="btn ghost small" data-clear-schedule="se">ล้างวันที่/เวลาสอบ (ยังไม่กำหนด)</button>
         </div>
         <div class="form-row2">
           <div class="field"><label for="se-examroom">ห้องสอบ</label><input type="text" id="se-examroom" placeholder="เช่น วศ.301"></div>
@@ -994,9 +1020,6 @@
         <div class="form-row2">
           <div class="field"><label for="pe-examdate">วันที่สอบ</label><input type="date" id="pe-examdate"></div>
           <div class="field"><label for="pe-examtime">เวลา</label><input type="time" id="pe-examtime"></div>
-        </div>
-        <div style="margin:-6px 0 16px;">
-          <button type="button" class="btn ghost small" data-clear-schedule="pe">ล้างวันที่/เวลาสอบ (ยังไม่กำหนด)</button>
         </div>
         <div class="form-row2">
           <div class="field"><label for="pe-examroom">ห้องสอบ</label><input type="text" id="pe-examroom" placeholder="เช่น วศ.301"></div>
@@ -1336,6 +1359,7 @@
         examDate: row.exam_date || null, examTime: row.exam_time || null,
         examRoom: row.exam_room || null, status: row.status || "รอสอบ",
         submittedById: row.submitted_by_student_id, submittedByName: row.submitted_by_name,
+        printRequests: row.print_requests || {},
         submittedAt: new Date(row.submitted_at).toLocaleDateString("th-TH"),
         ts: new Date(row.submitted_at).getTime()
       }));
@@ -1363,6 +1387,18 @@
       if(error) throw error;
       return true;
     }catch(err){ logSbError("sbUpdateProject error:", err); return false; }
+  }
+  // ต้องมีคอลัมน์นี้ใน Supabase:  alter table projects add column if not exists print_requests jsonb default '{}'::jsonb;
+  async function sbUpdatePrintRequests(project){
+    try{
+      const { error } = await sb.from("projects").update({ print_requests: project.printRequests || {} }).eq("id", project.id);
+      if(error) throw error;
+      return { ok:true };
+    }catch(err){
+      logSbError("sbUpdatePrintRequests error:", err);
+      const m = String((err && err.message) || "") + " " + String((err && err.code) || "");
+      return { ok:false, missingColumn: /print_requests|42703|PGRST204/.test(m) };
+    }
   }
   async function sbDeleteProject(projectId){
     try{
@@ -1720,7 +1756,8 @@
     renderStudentState();
     showScreen("app-shell");
     if(!isStudent){
-      const card = $("#exam-table-card");
+      const pend = $("#req-count").style.display !== "none";
+      const card = (user.role === "อาจารย์" && pend) ? $("#advisor-requests-card") : $("#exam-table-card");
       if(card) card.scrollIntoView({block:"start"});
     }
   }
@@ -1905,18 +1942,91 @@
     return !!(m && m.joined === true);
   }
 
-  // สิทธิ์พิมพ์แบบฟอร์ม: เจ้าหน้าที่พิมพ์ได้ทุกกลุ่ม, นักศึกษาพิมพ์ได้เฉพาะกลุ่มที่ตัวเองอยู่, อาจารย์พิมพ์ไม่ได้
+  // สิทธิ์พิมพ์แบบฟอร์ม: เจ้าหน้าที่/อาจารย์พิมพ์ได้ทุกกลุ่ม, นักศึกษาพิมพ์ได้เฉพาะกลุ่มที่ตัวเองอยู่
   function canPrintProject(p){
     if(!currentUser || !p) return false;
-    if(currentUser.role === "เจ้าหน้าที่") return true;
-    if(currentUser.role !== "นักศึกษา") return false; // รวมถึงอาจารย์ = ไม่มีสิทธิ์พิมพ์
+    if(currentUser.role === "อาจารย์" || currentUser.role === "เจ้าหน้าที่") return true;
+    if(currentUser.role !== "นักศึกษา") return false;
     const uid = currentUser.studentId;
     return p.submittedById === uid || (p.members||[]).some(m => m.id === uid);
   }
-  function printDeniedMessage(){
-    return (currentUser && currentUser.role === "อาจารย์")
-      ? "อาจารย์ไม่มีสิทธิ์พิมพ์แบบฟอร์ม (พิมพ์ได้เฉพาะสมาชิกของกลุ่มนั้นและเจ้าหน้าที่)"
-      : "พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น";
+
+  // ---- คำร้องขอพิมพ์แบบฟอร์ม: นักศึกษาต้องยื่นคำร้องถึงอาจารย์ที่ปรึกษาและได้รับอนุมัติก่อนจึงจะพิมพ์ได้ ----
+  const FORM_KEYS = ["p1","p2","p3","p4"];
+  const FORM_LABEL = { p1:"ป.1", p2:"ป.2", p3:"ป.3", p4:"ป.4" };
+  function isPrivilegedPrinter(){
+    return !!currentUser && (currentUser.role === "อาจารย์" || currentUser.role === "เจ้าหน้าที่");
+  }
+  function printReq(p, form){
+    return (p && p.printRequests && p.printRequests[form]) || null;
+  }
+  function canPrintForm(p, form){
+    if(!canPrintProject(p)) return false;
+    if(isPrivilegedPrinter()) return true;
+    const r = printReq(p, form);
+    return !!r && r.status === "approved";
+  }
+  function isAdvisorOf(p){
+    return !!currentUser && currentUser.role === "อาจารย์" && !!p &&
+      p.advisor === (currentUser.firstName + " " + currentUser.lastName);
+  }
+  function reqStatusLabel(r){
+    if(!r) return "ยังไม่ยื่นคำร้อง";
+    return r.status === "approved" ? "อนุมัติแล้ว" : (r.status === "pending" ? "รออนุมัติ" : "ไม่อนุมัติ");
+  }
+  function fmtDateTimeTH(iso){
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("th-TH", {year:"numeric", month:"short", day:"numeric"}) + " " +
+           d.toLocaleTimeString("th-TH", {hour:"2-digit", minute:"2-digit"}) + " น.";
+  }
+  // บันทึกคำร้องลงโครงงาน: อ่านข้อมูลล่าสุดก่อนแก้ เพื่อไม่ทับข้อมูลที่คนอื่นเพิ่งแก้
+  async function savePrintRequest(projectId, form, makeRequest){
+    await refreshProjects();
+    const latest = projects.find(pr => pr.id === projectId);
+    if(!latest){ alert("ไม่พบโครงงานนี้แล้ว อาจถูกลบหรือแก้ไขไป"); return false; }
+    const next = Object.assign({}, latest.printRequests || {});
+    const val = makeRequest(next[form] || null);
+    if(val === null) delete next[form]; else next[form] = val;
+    const updated = Object.assign({}, latest, { printRequests: next });
+    let ok;
+    if(usingSupabase()){
+      const res = await sbUpdatePrintRequests(updated);
+      ok = res.ok;
+      if(!ok && res.missingColumn){
+        alert("ฐานข้อมูลยังไม่มีคอลัมน์ print_requests กรุณาให้ผู้ดูแลระบบรัน SQL นี้ใน Supabase:\n\nalter table projects add column if not exists print_requests jsonb default '{}'::jsonb;");
+        return false;
+      }
+    }else{
+      ok = await saveProject(updated);
+    }
+    if(!ok){ alert("บันทึกคำร้องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"); return false; }
+    await refreshProjects();
+    return true;
+  }
+  async function submitPrintRequest(projectId, form, note){
+    return savePrintRequest(projectId, form, (cur)=>{
+      if(cur && (cur.status === "pending" || cur.status === "approved")) return cur;
+      return {
+        status:"pending", requestedById: currentUser.studentId,
+        requestedByName: currentUser.firstName + " " + currentUser.lastName,
+        requestedAt: new Date().toISOString(), note: note || "",
+        decidedAt:null, decidedBy:null, reason:""
+      };
+    });
+  }
+  async function decidePrintRequest(projectId, form, decision, reason){
+    const target = projects.find(pr => pr.id === projectId);
+    if(!isAdvisorOf(target)){ alert("เฉพาะอาจารย์ที่ปรึกษาของโครงงานนี้เท่านั้นที่พิจารณาคำร้องได้"); return false; }
+    return savePrintRequest(projectId, form, (cur)=>{
+      if(!cur) return null;
+      if(decision === "revoked") return null;   // ยกเลิกการอนุมัติ → กลับเป็นยังไม่ยื่น
+      return Object.assign({}, cur, {
+        status: decision, decidedAt: new Date().toISOString(),
+        decidedBy: currentUser.firstName + " " + currentUser.lastName,
+        reason: decision === "rejected" ? (reason || "") : ""
+      });
+    });
   }
 
   async function joinProject(projectId){
@@ -1996,7 +2106,64 @@
     if(id) openProjectModal(id);
   });
 
+  function renderAdvisorRequests(){
+    const card = $("#advisor-requests-card");
+    const isAdvisorRole = !!currentUser && currentUser.role === "อาจารย์";
+    card.style.display = isAdvisorRole ? "block" : "none";
+    if(!isAdvisorRole) return 0;
+    const rows = [];
+    projects.forEach(p=>{
+      if(!isAdvisorOf(p)) return;
+      FORM_KEYS.forEach(f=>{ const r = printReq(p, f); if(r) rows.push({p, f, r}); });
+    });
+    const rank = {pending:0, rejected:1, approved:2};
+    rows.sort((a,b)=> (rank[a.r.status]-rank[b.r.status]) || String(b.r.requestedAt).localeCompare(String(a.r.requestedAt)));
+    const pending = rows.filter(x=>x.r.status === "pending").length;
+    const cnt = $("#req-count");
+    cnt.textContent = pending; cnt.style.display = pending ? "inline-block" : "none";
+    const tbody = $("#req-table"); tbody.innerHTML = "";
+    rows.forEach(({p,f,r})=>{
+      const tr = document.createElement("tr");
+      let actions = "";
+      if(r.status === "pending"){
+        actions = `<button type="button" class="btn accent small" data-pr="approved" data-pid="${p.id}" data-form="${f}">อนุมัติ</button> <button type="button" class="btn danger small" data-pr="rejected" data-pid="${p.id}" data-form="${f}">ไม่อนุมัติ</button>`;
+      }else if(r.status === "approved"){
+        actions = `<button type="button" class="link-btn" data-pr="revoked" data-pid="${p.id}" data-form="${f}">ยกเลิกการอนุมัติ</button>`;
+      }else{
+        actions = `<button type="button" class="link-btn" data-pr="approved" data-pid="${p.id}" data-form="${f}">เปลี่ยนเป็นอนุมัติ</button>`;
+      }
+      const extra = r.note ? `<div class="field-hint" style="margin-top:4px;">ข้อความ: ${esc(r.note)}</div>` : (r.status === "rejected" && r.reason ? `<div class="field-hint" style="margin-top:4px;">เหตุผล: ${esc(r.reason)}</div>` : "");
+      tr.innerHTML = `
+        <td>${esc(p.title)}${extra}</td>
+        <td><strong>แบบ ${FORM_LABEL[f]}</strong></td>
+        <td>${esc(r.requestedByName||"")}<div class="field-hint">${esc(r.requestedById||"")}</div></td>
+        <td>${esc(fmtDateTimeTH(r.requestedAt))}</td>
+        <td><span class="pr-badge ${r.status}">${reqStatusLabel(r)}</span></td>
+        <td style="white-space:nowrap;">${actions}</td>`;
+      tbody.appendChild(tr);
+    });
+    $("#req-empty").style.display = rows.length ? "none" : "block";
+    tbody.querySelectorAll("[data-pr]").forEach(btn=>{
+      btn.addEventListener("click", async ()=>{
+        const decision = btn.dataset.pr;
+        let reason = "";
+        if(decision === "rejected"){
+          const input = prompt("เหตุผลที่ไม่อนุมัติ (ไม่บังคับ)");
+          if(input === null) return;
+          reason = input.trim();
+        }
+        if(decision === "revoked" && !confirm("ยกเลิกการอนุมัติ? นักศึกษาจะพิมพ์แบบฟอร์มนี้ไม่ได้จนกว่าจะยื่นคำร้องใหม่")) return;
+        btn.disabled = true;
+        const ok = await decidePrintRequest(btn.dataset.pid, btn.dataset.form, decision, reason);
+        renderAdvisorRequests();
+        if(!ok) btn.disabled = false;
+      });
+    });
+    return pending;
+  }
+
   function renderProjectTable(){
+    renderAdvisorRequests();
     const tbody = $("#project-table");
     tbody.innerHTML = "";
     const isStudent = !!currentUser && currentUser.role === "นักศึกษา";
@@ -2068,8 +2235,8 @@
       mtbody.appendChild(tr);
     });
     const allowPrint = canPrintProject(p);
+    $("#modal-print").textContent = isPrivilegedPrinter() ? "🖨️ พิมพ์แบบฟอร์ม / บันทึกเป็น PDF" : "📨 ยื่นคำร้อง / พิมพ์แบบฟอร์ม";
     $("#modal-print").style.display = allowPrint ? "" : "none";
-    $("#modal-print-note").textContent = "🔒 " + printDeniedMessage();
     $("#modal-print-note").style.display = allowPrint ? "none" : "block";
     $("#project-modal-overlay").classList.add("show");
   }
@@ -2097,16 +2264,6 @@
   }
   function closeScheduleEditModal(){ $("#schedule-edit-modal-overlay").classList.remove("show"); }
   $("#schedule-edit-close").addEventListener("click", closeScheduleEditModal);
-
-  // ปุ่มล้างวันที่/เวลาสอบ (ใช้ได้ทั้งหน้ากำหนดสอบของอาจารย์/เจ้าหน้าที่ และหน้าแก้ไขโครงงานของแอดมิน)
-  // ล้างเฉพาะในฟอร์ม ต้องกดปุ่มบันทึกอีกครั้งจึงจะมีผลจริง
-  document.querySelectorAll("[data-clear-schedule]").forEach(btn=>{
-    btn.addEventListener("click", ()=>{
-      const prefix = btn.dataset.clearSchedule;
-      $("#"+prefix+"-examdate").value = "";
-      $("#"+prefix+"-examtime").value = "";
-    });
-  });
   $("#schedule-edit-modal-overlay").addEventListener("click",(e)=>{
     if(e.target.id === "schedule-edit-modal-overlay") closeScheduleEditModal();
   });
@@ -2619,6 +2776,7 @@
   function selectPrintForm(key){
     printMenuForm = key;
     $("#pm-form-desc").textContent = FORM_TITLES[key] || "";
+    if(printMenuProjectId) refreshPrintGate();
     $("#pm-print").textContent = "🖨️ พิมพ์ " + (FORM_TITLES[key] || "").split(" ")[0] + " / บันทึกเป็น PDF";
     document.querySelectorAll("#pm-picker .pm-tab").forEach(btn=>{
       btn.classList.toggle("active", btn.dataset.form === key);
@@ -2627,11 +2785,12 @@
       sec.style.display = FORM_OPTION_SECTIONS[key].indexOf(sec.dataset.sec) !== -1 ? "block" : "none";
     });
   }
-  function openPrintMenu(projectId){
+  async function openPrintMenu(projectId){
+    if(currentUser && currentUser.role === "นักศึกษา"){ try{ await refreshProjects(); }catch(e){} }  // ดึงสถานะคำร้องล่าสุด
     const p = projects.find(pr => pr.id === projectId);
     if(!p) return;
     if(!canPrintProject(p)){
-      alert(printDeniedMessage());
+      alert("พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น");
       return;
     }
     printMenuProjectId = projectId;
@@ -2643,13 +2802,63 @@
     schedulePrepare(0);
   }
 
+  // แสดง/ซ่อนส่วนพิมพ์ตามสถานะคำร้องของแบบฟอร์มที่เลือก (นักศึกษาต้องได้รับอนุมัติก่อน)
+  function refreshPrintGate(){
+    const p = projects.find(pr => pr.id === printMenuProjectId);
+    if(!p) return;
+    const priv = isPrivilegedPrinter();
+    document.querySelectorAll("#pm-picker .pm-tab").forEach(t=>{
+      const r = printReq(p, t.dataset.form);
+      t.classList.remove("st-approved","st-pending","st-rejected");
+      const st = t.querySelector(".st");
+      if(priv){ st.textContent = ""; return; }
+      st.textContent = reqStatusLabel(r);
+      if(r) t.classList.add("st-" + r.status);
+    });
+    const ok = canPrintForm(p, printMenuForm);
+    $("#pm-options").style.display = ok ? "" : "none";
+    $("#pm-print").style.display = ok ? "" : "none";
+    $("#pm-device-hint").style.display = ok ? "" : "none";
+    $("#pm-blank-hint").style.display = ok ? "" : "none";
+    const gate = $("#pm-gate");
+    gate.style.display = ok ? "none" : "block";
+    if(ok) return;
+    const lab = FORM_LABEL[printMenuForm];
+    const r = printReq(p, printMenuForm);
+    const adv = esc(p.advisor || "อาจารย์ที่ปรึกษา");
+    const txt = $("#pm-gate-text"), note = $("#pm-req-note"), btn = $("#pm-request");
+    btn.disabled = false;
+    if(r && r.status === "pending"){
+      txt.innerHTML = "⏳ ยื่นคำร้องขอพิมพ์แบบ <strong>"+lab+"</strong> แล้วเมื่อ "+esc(fmtDateTimeTH(r.requestedAt))+
+        " โดย "+esc(r.requestedByName||"")+"<br>กำลังรอ <strong>"+adv+"</strong> อนุมัติ เมื่ออาจารย์อนุมัติแล้วจะกดพิมพ์ได้ทันที";
+      note.style.display = "none"; btn.style.display = "none";
+    }else if(r && r.status === "rejected"){
+      txt.innerHTML = "❌ อาจารย์ไม่อนุมัติคำร้องขอพิมพ์แบบ <strong>"+lab+"</strong>" +
+        (r.reason ? "<br>เหตุผล: "+esc(r.reason) : "") + "<br>แก้ไขข้อมูลตามที่อาจารย์แนะนำแล้วยื่นคำร้องใหม่ได้";
+      note.style.display = ""; btn.style.display = ""; btn.textContent = "📨 ยื่นคำร้องอีกครั้ง";
+    }else{
+      txt.innerHTML = "ต้องยื่นคำร้องถึงอาจารย์ที่ปรึกษา <strong>"+adv+"</strong> และได้รับการอนุมัติก่อน จึงจะพิมพ์แบบ <strong>"+lab+"</strong> ได้";
+      note.style.display = ""; btn.style.display = ""; btn.textContent = "📨 ยื่นคำร้องขอพิมพ์แบบ " + lab;
+    }
+  }
+  $("#pm-request").addEventListener("click", async ()=>{
+    const p = projects.find(pr => pr.id === printMenuProjectId);
+    if(!p || !currentUser) return;
+    if(!canPrintProject(p) || isPrivilegedPrinter()) return;
+    const btn = $("#pm-request"); btn.disabled = true;
+    const ok = await submitPrintRequest(printMenuProjectId, printMenuForm, $("#pm-req-note").value.trim());
+    $("#pm-req-note").value = "";
+    refreshPrintGate();
+    if(ok) alert("ยื่นคำร้องขอพิมพ์แบบ " + FORM_LABEL[printMenuForm] + " ถึง " + (p.advisor || "อาจารย์ที่ปรึกษา") + " เรียบร้อยแล้ว\nเมื่ออาจารย์อนุมัติแล้วจะสามารถกดพิมพ์ได้");
+  });
+
   // ---- เตรียมแบบฟอร์มไว้ล่วงหน้า เพื่อให้ตอนกดพิมพ์เรียก window.print() ได้ทันที
   //      (iPhone/iPad/Android บล็อกการพิมพ์ถ้าเรียกช้าหลังกดปุ่ม) ----
   let sheetKey = "", sheetTimer = null, sheetBusy = null;
   function currentSheetKey(){ return JSON.stringify([printMenuProjectId, printMenuForm, readPrintOptions()]); }
   function prepareSheet(){
     const p = projects.find(pr => pr.id === printMenuProjectId);
-    if(!p) return Promise.resolve(false);
+    if(!p || !canPrintForm(p, printMenuForm)) return Promise.resolve(false);
     const key = currentSheetKey();
     if(key === sheetKey) return Promise.resolve(true);
     sheetBusy = renderFormSheet(printMenuForm, p, readPrintOptions()).then(()=>{ sheetKey = key; return true; });
@@ -2699,7 +2908,12 @@
     if(!p) return;
     if(!canPrintProject(p)){
       closePrintMenu();
-      alert(printDeniedMessage());
+      alert("พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น");
+      return;
+    }
+    if(!canPrintForm(p, printMenuForm)){
+      alert("ต้องได้รับการอนุมัติจากอาจารย์ที่ปรึกษาก่อนจึงจะพิมพ์แบบ " + FORM_LABEL[printMenuForm] + " ได้");
+      refreshPrintGate();
       return;
     }
     if(printUnsupported()){
