@@ -1945,24 +1945,33 @@
   // สิทธิ์พิมพ์แบบฟอร์ม: เจ้าหน้าที่/อาจารย์พิมพ์ได้ทุกกลุ่ม, นักศึกษาพิมพ์ได้เฉพาะกลุ่มที่ตัวเองอยู่
   function canPrintProject(p){
     if(!currentUser || !p) return false;
-    if(currentUser.role === "อาจารย์" || currentUser.role === "เจ้าหน้าที่") return true;
+    if(currentUser.role === "เจ้าหน้าที่") return true;                       // เจ้าหน้าที่พิมพ์ได้ทุกกลุ่ม
+    if(currentUser.role === "อาจารย์") return p.advisor === (currentUser.firstName + " " + currentUser.lastName);  // อาจารย์พิมพ์ได้เฉพาะกลุ่มที่ตนเป็นที่ปรึกษา
     if(currentUser.role !== "นักศึกษา") return false;
     const uid = currentUser.studentId;
     return p.submittedById === uid || (p.members||[]).some(m => m.id === uid);
+  }
+  function printDeniedMessage(){
+    return currentUser && currentUser.role === "อาจารย์"
+      ? "อาจารย์พิมพ์แบบฟอร์มได้เฉพาะโครงงานที่ตนเองเป็นอาจารย์ที่ปรึกษา"
+      : "พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น";
   }
 
   // ---- คำร้องขอพิมพ์แบบฟอร์ม: นักศึกษาต้องยื่นคำร้องถึงอาจารย์ที่ปรึกษาและได้รับอนุมัติก่อนจึงจะพิมพ์ได้ ----
   const FORM_KEYS = ["p1","p2","p3","p4"];
   const FORM_LABEL = { p1:"ป.1", p2:"ป.2", p3:"ป.3", p4:"ป.4" };
-  function isPrivilegedPrinter(){
-    return !!currentUser && (currentUser.role === "อาจารย์" || currentUser.role === "เจ้าหน้าที่");
+  // พิมพ์ได้ทันทีโดยไม่ต้องยื่นคำร้อง: เจ้าหน้าที่ (ทุกกลุ่ม) และอาจารย์ที่ปรึกษาของโครงงานนั้น
+  function isPrivilegedPrinter(p){
+    if(!currentUser) return false;
+    if(currentUser.role === "เจ้าหน้าที่") return true;
+    return currentUser.role === "อาจารย์" && !!p && isAdvisorOf(p);
   }
   function printReq(p, form){
     return (p && p.printRequests && p.printRequests[form]) || null;
   }
   function canPrintForm(p, form){
     if(!canPrintProject(p)) return false;
-    if(isPrivilegedPrinter()) return true;
+    if(isPrivilegedPrinter(p)) return true;
     const r = printReq(p, form);
     return !!r && r.status === "approved";
   }
@@ -2171,7 +2180,8 @@
     projects.forEach(p=>{
       let action = "";
       if(canManageSchedule()){
-        action = `<button type="button" class="link-btn" data-edit-project="${p.id}">กำหนดสอบ</button>`;
+        action = `<button type="button" class="link-btn" data-edit-project="${p.id}">กำหนดสอบ</button>` +
+          (currentUser.role === "เจ้าหน้าที่" ? ` <button type="button" class="link-btn" data-edit-all="${p.id}">แก้ไขทั้งหมด</button>` : "");
       }else if(isStudent){
         const uid = currentUser.studentId;
         const listed = (p.members||[]).some(m => m.id === uid);
@@ -2205,6 +2215,9 @@
     tbody.querySelectorAll("[data-edit-project]").forEach(btn=>{
       btn.addEventListener("click", ()=> openScheduleEditModal(btn.dataset.editProject));
     });
+    tbody.querySelectorAll("[data-edit-all]").forEach(btn=>{
+      btn.addEventListener("click", ()=> openProjectEditModal(btn.dataset.editAll));
+    });
     tbody.querySelectorAll("[data-join]").forEach(btn=>{
       btn.addEventListener("click", async ()=>{
         btn.disabled = true;
@@ -2235,8 +2248,9 @@
       mtbody.appendChild(tr);
     });
     const allowPrint = canPrintProject(p);
-    $("#modal-print").textContent = isPrivilegedPrinter() ? "🖨️ พิมพ์แบบฟอร์ม / บันทึกเป็น PDF" : "📨 ยื่นคำร้อง / พิมพ์แบบฟอร์ม";
+    $("#modal-print").textContent = isPrivilegedPrinter(p) ? "🖨️ พิมพ์แบบฟอร์ม / บันทึกเป็น PDF" : "📨 ยื่นคำร้อง / พิมพ์แบบฟอร์ม";
     $("#modal-print").style.display = allowPrint ? "" : "none";
+    $("#modal-print-note").textContent = "🔒 " + printDeniedMessage();
     $("#modal-print-note").style.display = allowPrint ? "none" : "block";
     $("#project-modal-overlay").classList.add("show");
   }
@@ -2411,7 +2425,8 @@
       return;
     }
     await refreshProjects();
-    renderAdminProjectTable();
+    if($("#admin-project-table")) renderAdminProjectTable();
+    renderProjectTable();
     closeProjectEditModal();
   });
 
@@ -2790,7 +2805,7 @@
     const p = projects.find(pr => pr.id === projectId);
     if(!p) return;
     if(!canPrintProject(p)){
-      alert("พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น");
+      alert(printDeniedMessage());
       return;
     }
     printMenuProjectId = projectId;
@@ -2806,7 +2821,7 @@
   function refreshPrintGate(){
     const p = projects.find(pr => pr.id === printMenuProjectId);
     if(!p) return;
-    const priv = isPrivilegedPrinter();
+    const priv = isPrivilegedPrinter(p);
     document.querySelectorAll("#pm-picker .pm-tab").forEach(t=>{
       const r = printReq(p, t.dataset.form);
       t.classList.remove("st-approved","st-pending","st-rejected");
@@ -2844,7 +2859,7 @@
   $("#pm-request").addEventListener("click", async ()=>{
     const p = projects.find(pr => pr.id === printMenuProjectId);
     if(!p || !currentUser) return;
-    if(!canPrintProject(p) || isPrivilegedPrinter()) return;
+    if(!canPrintProject(p) || isPrivilegedPrinter(p)) return;
     const btn = $("#pm-request"); btn.disabled = true;
     const ok = await submitPrintRequest(printMenuProjectId, printMenuForm, $("#pm-req-note").value.trim());
     $("#pm-req-note").value = "";
@@ -2908,7 +2923,7 @@
     if(!p) return;
     if(!canPrintProject(p)){
       closePrintMenu();
-      alert("พิมพ์แบบฟอร์มได้เฉพาะกลุ่มโครงงานของตัวเองเท่านั้น");
+      alert(printDeniedMessage());
       return;
     }
     if(!canPrintForm(p, printMenuForm)){
