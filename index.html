@@ -92,6 +92,9 @@
     border-bottom:2px solid transparent;margin-bottom:-1px;
   }
   .tab.active{color:var(--blue);border-bottom-color:var(--accent);font-weight:600;}
+  #screen-register-type .reg-tabs{ gap:12px; border-bottom:none; margin-bottom:6px; }
+  #screen-register-type .reg-tabs .tab{ border:1px solid var(--line); border-radius:8px; padding:18px 8px; margin-bottom:0; font-weight:600; font-size:16px; color:var(--blue); background:#fff; }
+  #screen-register-type .reg-tabs .tab:hover{ border-color:var(--accent); color:var(--accent); background:#FFF8F2; }
 
   .tab-panel{display:none;}
   .tab-panel.active{display:block;}
@@ -487,6 +490,25 @@
     </div>
   </section>
 
+  <!-- ============ REGISTER: เลือกประเภทผู้ใช้งานก่อน ============ -->
+  <section id="screen-register-type" class="screen">
+    <div class="auth-wrap">
+      <div class="auth-frame">
+        <span class="tick-tl"></span><span class="tick-tr"></span><span class="tick-bl"></span><span class="tick-br"></span>
+        <div class="auth-card register-card">
+          <div id="rt-brand"></div>
+          <div class="section-label">เลือกประเภทผู้ใช้งานที่ต้องการลงทะเบียน</div>
+          <div class="tabs reg-tabs" role="tablist" aria-label="เลือกประเภทผู้ใช้งาน">
+            <button type="button" class="tab" role="tab" id="reg-tab-student" data-reg="student">นักศึกษา</button>
+            <button type="button" class="tab" role="tab" id="reg-tab-staff" data-reg="staff">อาจารย์ / เจ้าหน้าที่</button>
+          </div>
+          <div class="field-hint" style="text-align:center;margin:18px 0 8px;">กรุณาเลือกประเภทผู้ใช้งานด้านบนก่อน จึงจะลงทะเบียนได้</div>
+          <div class="switch-line">มีบัญชีอยู่แล้ว? <a id="go-login-3">เข้าสู่ระบบ</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ REGISTER ============ -->
   <section id="screen-register" class="screen">
     <div class="auth-wrap">
@@ -563,8 +585,8 @@
             </div>
 
             <button type="submit" class="btn accent">ลงทะเบียน</button>
-            <div class="switch-line">เป็นอาจารย์หรือเจ้าหน้าที่? <a id="go-register-staff">ลงทะเบียนที่นี่</a></div>
-            <div class="switch-line">มีบัญชีอยู่แล้ว? <a id="go-login">เข้าสู่ระบบ</a></div>
+                        <div class="switch-line">ลงทะเบียนผิดประเภท? <a data-reg-back>เลือกประเภทผู้ใช้งานใหม่</a></div>
+          <div class="switch-line">มีบัญชีอยู่แล้ว? <a id="go-login">เข้าสู่ระบบ</a></div>
           </form>
         </div>
       </div>
@@ -653,8 +675,8 @@
             </div>
 
             <button type="submit" class="btn accent">ลงทะเบียน</button>
-            <div class="switch-line">เป็นนักศึกษา? <a id="go-register-student">ลงทะเบียนที่นี่</a></div>
-            <div class="switch-line">มีบัญชีอยู่แล้ว? <a id="go-login-2">เข้าสู่ระบบ</a></div>
+                        <div class="switch-line">ลงทะเบียนผิดประเภท? <a data-reg-back>เลือกประเภทผู้ใช้งานใหม่</a></div>
+          <div class="switch-line">มีบัญชีอยู่แล้ว? <a id="go-login-2">เข้าสู่ระบบ</a></div>
           </form>
         </div>
       </div>
@@ -1101,7 +1123,7 @@
   let currentUser = null;
 
   const $ = (sel) => document.querySelector(sel);
-  const screens = ["screen-login","screen-register","screen-register-staff","app-shell","admin-shell"];
+  const screens = ["screen-login","screen-register-type","screen-register","screen-register-staff","app-shell","admin-shell"];
   function showScreen(id){
     screens.forEach(s => $("#"+s).classList.toggle("active", s === id));
     window.scrollTo(0,0);
@@ -1444,9 +1466,9 @@
   });
 
   // ---- Tabs on login screen ----
-  document.querySelectorAll(".tab").forEach(tab=>{
+  document.querySelectorAll(".tabs:not(.reg-tabs) .tab").forEach(tab=>{
     tab.addEventListener("click", ()=>{
-      document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".tabs:not(.reg-tabs) .tab").forEach(t=>t.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));
       tab.classList.add("active");
       $("#form-login-"+tab.dataset.tab).classList.add("active");
@@ -1454,10 +1476,22 @@
   });
 
   // ---- Navigation links ----
-  $("#go-register").addEventListener("click", ()=>{ showScreen("screen-register"); clearError("err-register"); });
+  $("#go-register").addEventListener("click", ()=>{ showScreen("screen-register-type"); });
+  // หน้าเลือกประเภทผู้ใช้งานก่อนลงทะเบียน: นักศึกษา / อาจารย์-เจ้าหน้าที่
+  (function(){
+    const brand = document.querySelector("#screen-register .brand").cloneNode(true);
+    brand.querySelector(".brand-title").firstChild.textContent = "ลงทะเบียนใช้งานระบบ";
+    $("#rt-brand").appendChild(brand);
+  })();
+  document.querySelectorAll("[data-reg]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      if(btn.dataset.reg === "student"){ showScreen("screen-register"); clearError("err-register"); }
+      else { showScreen("screen-register-staff"); clearError("err-register-staff"); }
+    });
+  });
+  document.querySelectorAll("[data-reg-back]").forEach(a=> a.addEventListener("click", ()=> showScreen("screen-register-type")));
+  $("#go-login-3").addEventListener("click", ()=>{ showScreen("screen-login"); });
   $("#go-login").addEventListener("click", ()=>{ showScreen("screen-login"); });
-  $("#go-register-staff").addEventListener("click", ()=>{ showScreen("screen-register-staff"); clearError("err-register-staff"); });
-  $("#go-register-student").addEventListener("click", ()=>{ showScreen("screen-register"); clearError("err-register"); });
   $("#go-login-2").addEventListener("click", ()=>{ showScreen("screen-login"); });
 
   // ---- Role picker on student register form ----
