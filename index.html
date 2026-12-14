@@ -528,11 +528,11 @@
             <div class="section-label">ข้อมูลผู้ใช้</div>
             <div class="form-row2">
               <div class="field">
-                <label for="rg-id">รหัสนักศึกษา / รหัสประจำตัว</label>
+                <label for="rg-id">รหัสนักศึกษา(user)</label>
                 <input type="text" id="rg-id" placeholder="เช่น 6512345678" required>
               </div>
               <div class="field">
-                <label for="rg-major">สาขาที่เรียน / สังกัด</label>
+                <label for="rg-major">สาขาที่เรียน</label>
                 <select id="rg-major" required>
                   <option value="" disabled selected>เลือกสาขาวิชา</option>
                   <option>วิศวกรรมโยธา</option>
@@ -651,7 +651,7 @@
                 <input type="tel" id="rgs-phone" placeholder="08X-XXX-XXXX" required>
               </div>
               <div class="field">
-                <label for="rgs-email">อีเมล</label>
+                <label for="rgs-email">อีเมล(user)</label>
                 <input type="email" id="rgs-email" placeholder="name@rumail.ru.ac.th" required>
               </div>
             </div>
@@ -2772,6 +2772,7 @@
       B.text(seg, spec.y, spec.x, m.name, {align:"middle"});
     });
     B.text(tail, c.advisorSig.y, c.advisorSig.x, p.advisor, {align:"middle"});
+    B.text(tail, c.advisorSig.y - 18, c.advisorSig.x, p.advisor, {align:"middle"});   // บรรทัด "ลงชื่อ" ของอาจารย์ที่ปรึกษา
     return L;
   }
 
@@ -2790,6 +2791,7 @@
     if(o.p2Exam === "final") B.check(rest, c.exam[1]);
     B.text(rest, c.student.y, c.student.x, submitterName(p), {align:"middle"});
     B.text(rest, c.advisor.y, c.advisor.x, p.advisor, {align:"middle"});
+    B.text(rest, c.advisor.y - 17, c.advisor.x, p.advisor, {align:"middle"});   // บรรทัด "ลงชื่อ" ของอาจารย์ที่ปรึกษา
     return L;
   }
 
@@ -2803,6 +2805,7 @@
     if(o.group === "other") B.text(top, c.groupOther.y, c.groupOther.x, o.groupOther);
     drawMemberRows(B, c, members, n, L, i => (i + 1) + ".");
     B.text(rest, c.title.y, c.title.x, p.title, {});
+    B.text(rest, 280, [269, 443], p.advisor, {align:"middle"});   // บรรทัด "ลงนาม" ของอาจารย์ที่ปรึกษา
     return L;
   }
 
@@ -2840,6 +2843,7 @@
       B.text(rest, c.amountText.y, c.amountText.x, bahtText(amt), {});
     }
     B.text(rest, c.advisor.y, c.advisor.x, p.advisor, {align:"middle"});
+    B.text(rest, c.advisor.y - 20, c.advisor.x, p.advisor, {align:"middle"});   // บรรทัด "ลงชื่อ" ของอาจารย์ที่ปรึกษา
     return L;
   }
 
