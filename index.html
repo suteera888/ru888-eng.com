@@ -406,6 +406,14 @@
   #pm-gate .gate-text strong{ color:var(--accent); }
   #pm-gate input{ width:100%; margin-bottom:10px; padding:11px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; font-family:inherit; font-size:15px; color:var(--ink); box-sizing:border-box; }
   #pm-gate input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .notice{ background:#fff; border:1px solid var(--line); border-left:5px solid var(--green); border-radius:8px; padding:14px 18px; margin-bottom:12px; box-shadow:var(--shadow-sm, 0 1px 2px rgba(20,26,36,.06)); }
+  .notice.bad{ border-left-color:#B3392F; }
+  .notice.wait{ border-left-color:#B7791F; }
+  .notice .n-title{ font-size:16px; font-weight:700; margin-bottom:4px; }
+  .notice.ok .n-title{ color:#1F6B3E; } .notice.bad .n-title{ color:#9B2C22; } .notice.wait .n-title{ color:#8A5A00; }
+  .notice .n-text{ font-size:14.5px; line-height:1.6; color:var(--ink); }
+  .notice .n-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  #pm-approved-note{ display:none; border:1px solid #BFE3CB; background:#EAF7EF; color:#1F6B3E; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:14px; font-weight:600; }
   .pr-badge{ display:inline-block; padding:3px 10px; border-radius:999px; font-size:12.5px; font-weight:600; white-space:nowrap; }
   .pr-badge.pending{ background:#FFF1D6; color:#8A5A00; }
   .pr-badge.approved{ background:#DDF3E4; color:#1F6B3E; }
@@ -674,6 +682,8 @@
         <p id="dash-sub">ภาพรวมการสอบโครงงานของคุณ</p>
       </div>
 
+      <div id="student-notices" style="display:none;"></div>
+
       <div class="banner" id="join-banner" style="display:none;border-left-color:var(--green);" data-project-id="">
         <h1 id="join-banner-title" style="font-size:17px;"></h1>
         <p id="join-banner-text"></p>
@@ -894,6 +904,7 @@
         </div>
       </div>
 
+        <div id="pm-approved-note"></div>
         <div id="pm-gate">
           <div class="gate-text" id="pm-gate-text"></div>
           <input type="text" id="pm-req-note" maxlength="200" placeholder="ข้อความถึงอาจารย์ที่ปรึกษา (ไม่บังคับ)">
@@ -2115,6 +2126,48 @@
     if(id) openProjectModal(id);
   });
 
+  // ---- แจ้งเตือนนักศึกษาเมื่ออาจารย์พิจารณาคำร้อง (ผ่าน / ไม่ผ่าน) ----
+  function renderStudentNotices(){
+    const box = $("#student-notices");
+    const isStu = !!currentUser && currentUser.role === "นักศึกษา";
+    const p = isStu ? myProject() : null;
+    if(!p){ box.style.display = "none"; box.innerHTML = ""; return; }
+    const uid = currentUser.studentId;
+    const items = [];
+    FORM_KEYS.forEach(f=>{
+      const r = printReq(p, f); if(!r) return;
+      if(r.status === "pending"){
+        items.push(`<div class="notice wait"><div class="n-title">⏳ คำร้องขอพิมพ์แบบ ${FORM_LABEL[f]} รออนุมัติ</div><div class="n-text">ยื่นเมื่อ ${esc(fmtDateTimeTH(r.requestedAt))} — กำลังรอ ${esc(p.advisor||"อาจารย์ที่ปรึกษา")} พิจารณา</div></div>`);
+        return;
+      }
+      if((r.seenBy||[]).includes(uid)) return;
+      if(r.status === "approved"){
+        items.push(`<div class="notice ok"><div class="n-title">✅ ผ่าน — คำร้องขอพิมพ์แบบ ${FORM_LABEL[f]} ได้รับอนุมัติแล้ว</div><div class="n-text">อนุมัติโดย ${esc(r.decidedBy||"อาจารย์ที่ปรึกษา")} เมื่อ ${esc(fmtDateTimeTH(r.decidedAt))} — สามารถพิมพ์ได้แล้ว</div><div class="n-actions"><button type="button" class="btn accent small" data-n-print="${f}">🖨️ พิมพ์แบบ ${FORM_LABEL[f]} เลย</button><button type="button" class="btn ghost small" data-n-seen="${f}">รับทราบ</button></div></div>`);
+      }else if(r.status === "rejected"){
+        items.push(`<div class="notice bad"><div class="n-title">❌ ไม่ผ่าน — คำร้องขอพิมพ์แบบ ${FORM_LABEL[f]} ไม่ได้รับอนุมัติ</div><div class="n-text">โดย ${esc(r.decidedBy||"อาจารย์ที่ปรึกษา")} เมื่อ ${esc(fmtDateTimeTH(r.decidedAt))}${r.reason ? "<br>เหตุผล: "+esc(r.reason) : ""}</div><div class="n-actions"><button type="button" class="btn accent small" data-n-print="${f}">ดู / ยื่นคำร้องใหม่</button><button type="button" class="btn ghost small" data-n-seen="${f}">รับทราบ</button></div></div>`);
+      }
+    });
+    box.innerHTML = items.join("");
+    box.style.display = items.length ? "block" : "none";
+    box.querySelectorAll("[data-n-print]").forEach(b=> b.addEventListener("click", ()=> openPrintMenu(p.id, b.dataset.nPrint)));
+    box.querySelectorAll("[data-n-seen]").forEach(b=> b.addEventListener("click", async ()=>{
+      b.disabled = true;
+      await savePrintRequest(p.id, b.dataset.nSeen, (cur)=>{
+        if(!cur) return null;
+        const seen = new Set(cur.seenBy || []); seen.add(uid);
+        return Object.assign({}, cur, { seenBy: [...seen] });
+      });
+      renderStudentNotices();
+    }));
+  }
+  // ตรวจสถานะคำร้องใหม่ให้นักศึกษาอัตโนมัติทุก 20 วินาที
+  setInterval(async ()=>{
+    if(!currentUser || currentUser.role !== "นักศึกษา" || document.hidden) return;
+    try{ await refreshProjects(); }catch(e){ return; }
+    renderStudentNotices();
+    if($("#print-menu-overlay").classList.contains("show")) refreshPrintGate();
+  }, 20000);
+
   function renderAdvisorRequests(){
     const card = $("#advisor-requests-card");
     const isAdvisorRole = !!currentUser && currentUser.role === "อาจารย์";
@@ -2173,6 +2226,7 @@
 
   function renderProjectTable(){
     renderAdvisorRequests();
+    renderStudentNotices();
     const tbody = $("#project-table");
     tbody.innerHTML = "";
     const isStudent = !!currentUser && currentUser.role === "นักศึกษา";
@@ -2674,6 +2728,7 @@
     B.lines(mid, c.title, p.title);
     B.dot(mid, c.appoint);
     B.text(mid, c.advisor.y, c.advisor.x, p.advisor);
+    B.text(mid, c.advisor.y + 19.6, c.advisor.x, p.advisor);   // บรรทัด "อาจารย์ที่ปรึกษา(ร่วม)" ใส่ชื่ออาจารย์เช่นเดียวกับบรรทัด (หลัก)
     // ลายเซ็นนักศึกษา (ชื่อในวงเล็บ)
     members.forEach((m, k) => {
       let seg, spec;
@@ -2800,7 +2855,8 @@
       sec.style.display = FORM_OPTION_SECTIONS[key].indexOf(sec.dataset.sec) !== -1 ? "block" : "none";
     });
   }
-  async function openPrintMenu(projectId){
+  async function openPrintMenu(projectId, form){
+    if(form && FORM_LABEL[form]) printMenuForm = form;
     if(currentUser && currentUser.role === "นักศึกษา"){ try{ await refreshProjects(); }catch(e){} }  // ดึงสถานะคำร้องล่าสุด
     const p = projects.find(pr => pr.id === projectId);
     if(!p) return;
@@ -2827,10 +2883,15 @@
       t.classList.remove("st-approved","st-pending","st-rejected");
       const st = t.querySelector(".st");
       if(priv){ st.textContent = ""; return; }
-      st.textContent = reqStatusLabel(r);
+      st.textContent = (r && r.status === "approved") ? "✓ ผ่านแล้ว พิมพ์ได้" : reqStatusLabel(r);
       if(r) t.classList.add("st-" + r.status);
     });
     const ok = canPrintForm(p, printMenuForm);
+    const rr = printReq(p, printMenuForm), an = $("#pm-approved-note");
+    if(!priv && ok && rr && rr.status === "approved"){
+      an.textContent = "✅ คำร้องผ่านการอนุมัติจาก " + (rr.decidedBy || "อาจารย์ที่ปรึกษา") + " แล้ว — สามารถพิมพ์แบบ " + FORM_LABEL[printMenuForm] + " ได้";
+      an.style.display = "block";
+    }else an.style.display = "none";
     $("#pm-options").style.display = ok ? "" : "none";
     $("#pm-print").style.display = ok ? "" : "none";
     $("#pm-device-hint").style.display = ok ? "" : "none";
