@@ -459,7 +459,7 @@
             <div class="error-box" id="err-login-user"></div>
             <div class="field">
               <label for="li-id">รหัสนักศึกษา / อีเมล</label>
-              <input type="text" id="li-id" placeholder="เช่น 6512345678 หรือ name@rumail.ru.ac.th" required>
+              <input type="text" id="li-id" placeholder="เช่น 6512345678 หรือ name@example.com" required>
             </div>
             <div class="field">
               <label for="li-pass">รหัสผ่าน</label>
@@ -562,7 +562,7 @@
               </div>
               <div class="field">
                 <label for="rg-email">อีเมล</label>
-                <input type="email" id="rg-email" placeholder="name@rumail.ru.ac.th" required>
+                <input type="email" id="rg-email" placeholder="name@example.com" required>
               </div>
             </div>
 
@@ -652,7 +652,7 @@
               </div>
               <div class="field">
                 <label for="rgs-email">อีเมล(user)</label>
-                <input type="email" id="rgs-email" placeholder="name@rumail.ru.ac.th" required>
+                <input type="email" id="rgs-email" placeholder="name@example.com" required>
               </div>
             </div>
 
@@ -1551,8 +1551,8 @@
     const password = $("#rg-pass").value;
     const password2 = $("#rg-pass2").value;
 
-    if(!email.toLowerCase().endsWith("@rumail.ru.ac.th")){
-      showError("err-register","กรุณาใช้อีเมลมหาวิทยาลัย รูปแบบ name@rumail.ru.ac.th");
+    if(!/^[^\s@,()]+@[^\s@,()]+\.[^\s@,()]+$/.test(email)){
+      showError("err-register","กรุณากรอกอีเมลให้ถูกต้อง เช่น name@example.com");
       return;
     }
     if(password.length < 4){
@@ -1623,8 +1623,8 @@
       showError("err-register-staff","กรุณาเลือกสังกัดสาขาวิชา");
       return;
     }
-    if(!email.toLowerCase().endsWith("@rumail.ru.ac.th")){
-      showError("err-register-staff","กรุณาใช้อีเมลมหาวิทยาลัย รูปแบบ name@rumail.ru.ac.th");
+    if(!/^[^\s@,()]+@[^\s@,()]+\.[^\s@,()]+$/.test(email)){
+      showError("err-register-staff","กรุณากรอกอีเมลให้ถูกต้อง เช่น name@example.com");
       return;
     }
     if(password.length < 4){
@@ -2426,8 +2426,8 @@
       phone: $("#ue-phone").value.trim(),
       email: $("#ue-email").value.trim()
     };
-    if(!payload.email.toLowerCase().endsWith("@rumail.ru.ac.th")){
-      showError("err-user-edit","กรุณาใช้อีเมลมหาวิทยาลัย รูปแบบ name@rumail.ru.ac.th");
+    if(!/^[^\s@,()]+@[^\s@,()]+\.[^\s@,()]+$/.test(payload.email)){
+      showError("err-user-edit","กรุณากรอกอีเมลให้ถูกต้อง เช่น name@example.com");
       return;
     }
     setBusy(e.target, true);
