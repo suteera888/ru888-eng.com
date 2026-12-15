@@ -1123,6 +1123,18 @@
   let currentUser = null;
 
   const $ = (sel) => document.querySelector(sel);
+  // ---- จำการเข้าสู่ระบบไว้เมื่อรีเฟรช (หมดอายุเมื่อปิดแท็บ) — ไม่เก็บรหัสผ่าน ----
+  const SESSION_KEY = "login-session";
+  function saveSession(data){
+    try{ sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); }catch(err){ /* storage ถูกปิด */ }
+  }
+  function readSession(){
+    try{ return JSON.parse(sessionStorage.getItem(SESSION_KEY)); }catch(err){ return null; }
+  }
+  function clearSession(){
+    try{ sessionStorage.removeItem(SESSION_KEY); }catch(err){ /* ignore */ }
+  }
+
   const screens = ["screen-login","screen-register-type","screen-register","screen-register-staff","app-shell","admin-shell"];
   function showScreen(id){
     screens.forEach(s => $("#"+s).classList.toggle("active", s === id));
@@ -1696,6 +1708,7 @@
         return;
       }
       currentUser = result.user;
+      saveSession({ studentId: result.user.studentId });
       await enterDashboard(result.user);
       return;
     }
@@ -1709,6 +1722,7 @@
       return;
     }
     currentUser = user;
+    saveSession({ studentId: user.studentId });
     await enterDashboard(user);
   });
 
@@ -1722,6 +1736,7 @@
       return;
     }
     e.target.reset();
+    saveSession({ admin: true });
     setBusy(e.target, true);
     await refreshUsers();
     await refreshProjects();
@@ -1809,9 +1824,11 @@
 
   $("#btn-logout").addEventListener("click", ()=>{
     currentUser = null;
+    clearSession();
     showScreen("screen-login");
   });
   $("#btn-admin-logout").addEventListener("click", ()=>{
+    clearSession();
     showScreen("screen-login");
     document.querySelector('.tab[data-tab="user"]').click();
   });
@@ -3125,6 +3142,24 @@
     renderProjectTable();
   });
 
+  async function restoreSession(){
+    const session = readSession();
+    if(!session || currentUser) return;
+    if(session.admin){
+      renderAdminTable();
+      renderAdminProjectTable();
+      showScreen("admin-shell");
+      return;
+    }
+    const user = users.find(u => u.studentId === session.studentId);
+    if(user){
+      currentUser = user;
+      await enterDashboard(user);
+    }else if(users.length){
+      clearSession(); // บัญชีถูกลบหรือเปลี่ยนรหัสไปแล้ว
+    }
+  }
+
   // ---- Boot ----
   resetMemberRows("#member-rows", "#btn-add-member");
   showScreen("screen-login");
@@ -3134,6 +3169,7 @@
       await ensureSeedData();
       await refreshUsers();
       await refreshProjects();
+      await restoreSession();
       if(usingSupabase()){
         $("#storage-status").textContent = lastSbConnError
           ? "เชื่อมต่อ Supabase ไม่สำเร็จ: " + lastSbConnError
